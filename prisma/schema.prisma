@@ -1,0 +1,122 @@
+// Local development uses SQLite. For production (Vercel etc.) change the
+// provider to "postgresql" and point DATABASE_URL at a Postgres database.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String           @id @default(cuid())
+  name         String
+  email        String           @unique
+  phone        String?
+  passwordHash String
+  role         String           @default("STUDENT") // STUDENT | ADMIN
+  createdAt    DateTime         @default(now())
+  enrollments  Enrollment[]
+  orders       Order[]
+  progress     LessonProgress[]
+}
+
+model Product {
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  type         String // COURSE | COHORT | SKILL
+  category     String       @default("AI") // AI | CONTENT | VIDEO | DESIGN | BUSINESS
+  status       String       @default("PUBLISHED") // PUBLISHED | COMING_SOON | DRAFT
+  title        String
+  titleNp      String?
+  tagline      String       @default("")
+  description  String       @default("")
+  price        Int          @default(0) // NPR
+  comparePrice Int?
+  thumbnail    String?
+  accent       String       @default("green") // card colour theme
+  previewVideo String? // YouTube URL or ID
+  level        String       @default("Beginner")
+  duration     String       @default("")
+  language     String       @default("नेपाली + English")
+  highlights   String       @default("[]") // JSON string[]
+  outcomes     String       @default("[]") // JSON string[]
+  faqs         String       @default("[]") // JSON {q,a}[]
+  featured     Boolean      @default(false)
+  sortOrder    Int          @default(0)
+  // Cohort fields
+  startDate    DateTime?
+  schedule     String? // e.g. "हरेक शनिबार · 7–9 PM"
+  seats        Int?
+  liveLink     String? // only shown to enrolled students
+  // Skill fields
+  platforms    String       @default("[]") // JSON string[]
+  downloadUrl  String? // only shown to buyers
+  installGuide String? // only shown to buyers
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  modules      Module[]
+  orders       Order[]
+  enrollments  Enrollment[]
+}
+
+model Module {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  title     String
+  sortOrder Int      @default(0)
+  lessons   Lesson[]
+}
+
+model Lesson {
+  id         String           @id @default(cuid())
+  moduleId   String
+  module     Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title      String
+  videoUrl   String? // YouTube (unlisted) / Bunny / Vimeo / mp4 URL
+  durationMin Int             @default(0)
+  isPreview  Boolean          @default(false)
+  notes      String           @default("")
+  sortOrder  Int              @default(0)
+  progress   LessonProgress[]
+}
+
+model Order {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  amount    Int
+  status    String    @default("PENDING") // PENDING | PAID | REJECTED | REFUNDED
+  method    String    @default("MANUAL") // MANUAL | PHONEPE | FONEPAY | FREE | ADMIN
+  reference String? // transaction id the student entered / gateway txn id
+  note      String?
+  createdAt DateTime  @default(now())
+  paidAt    DateTime?
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  source    String   @default("ORDER") // ORDER | ADMIN | FREE
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+model LessonProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completedAt DateTime @default(now())
+
+  @@unique([userId, lessonId])
+}
